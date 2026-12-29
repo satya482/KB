@@ -1,0 +1,76 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Python examples | RAG · Knowledge Base</title><style>body{margin:0;background:#f4f6fa;color:#18263a;font:17px/1.65 system-ui,sans-serif}header{background:#132b45;padding:1rem 5%;display:flex;gap:1.5rem;flex-wrap:wrap}header a{color:#fff}main,footer{max-width:43rem;margin:auto;padding:2rem 5%}article p{font:1.23rem/1.75 Georgia,serif}a{color:#075985;text-underline-offset:.2em}h1,h2,h3{line-height:1.22;letter-spacing:-.025em;margin-top:1.6em;scroll-margin-top:1rem}h1{font-size:clamp(2rem,6vw,3rem);margin-top:.35em}h2{font-size:1.6rem}h3{font-size:1.35rem}small{font-weight:700;letter-spacing:.1em}li{padding:.22rem 0}section:target>:first-child{border-left:4px solid #e49239;padding-left:.6rem}pre{overflow:auto;padding:1rem;background:#132b45;color:white;font-size:.92rem}footer,article+article{border-top:1px solid #8998ae;padding-top:2rem;margin-top:3rem}footer a{display:block;margin-bottom:1rem}nav{border-left:2px solid #829bb3;padding-left:1rem}summary{cursor:pointer;font-weight:600}@media(prefers-color-scheme:dark){body{background:#111a26;color:#e1eaf4}a{color:#94d6ff}}</style></head><body><header><a href="../">Knowledge Base</a><a href="./">Course contents</a></header><main><h1>Python examples</h1><p>Use Python 3.10 or newer. Each example runs independently. For a PDF, call the ingest function with a local file path and inspect the resulting chunks.</p><h2>Lesson 3. Extract text from a local handbook.</h2><pre><code># Install with pip install pypdf langchain-text-splitters
+def ingest(path):
+    from pypdf import PdfReader
+    from langchain_text_splitters import RecursiveCharacterTextSplitter
+    splitter = RecursiveCharacterTextSplitter(chunk_size=500, chunk_overlap=50)
+    for page, obj in enumerate(PdfReader(path).pages, 1):
+        text = obj.extract_text() or ""
+        if not text.strip():
+            raise ValueError(f"Check page {page} for scanned text")
+        yield from splitter.create_documents(
+            [text], metadatas=[{"source": str(path), "page": page}]
+        )
+
+# Fixed windows measured in words
+def chunks(text, size=10, overlap=3):
+    if not 0 &lt;= overlap &lt; size:
+        raise ValueError("Check overlap and size")
+    words = text.split()
+    for start in range(0, len(words), size - overlap):
+        yield " ".join(words[start:start + size])
+        if start + size >= len(words):
+            break
+
+print(list(chunks("Employees can carry forward ten days with approval", 5, 2)))
+
+</code></pre><h2>Lesson 4. Search and visualize real embeddings.</h2><pre><code># Install with pip install sentence-transformers scikit-learn matplotlib
+# The first run downloads the model.
+from sentence_transformers import SentenceTransformer
+from sklearn.decomposition import PCA
+import matplotlib.pyplot as plt
+
+model = SentenceTransformer("all-MiniLM-L6-v2")
+texts = ["Employees receive 28 days of annual leave.",
+         "Medical insurance covers dependents.",
+         "Employees can work remotely twice a week."]
+vectors = model.encode(texts, normalize_embeddings=True)
+query = model.encode("How many vacation days do I get?",
+                     normalize_embeddings=True)
+scores = vectors @ query
+print(vectors.shape)
+for i in scores.argsort()[::-1]:
+    print(round(float(scores[i]), 3), texts[i])
+
+labels = ["Python programming", "Java development", "Writing code",
+          "Medical insurance", "Hospital care", "Health benefits",
+          "Stock market", "Mutual funds", "Financial planning"]
+points = PCA(n_components=2).fit_transform(model.encode(labels))
+for label, (x, y) in zip(labels, points):
+    plt.scatter(x, y)
+    plt.annotate(label, (x, y))
+plt.margins(.3)
+plt.show()
+
+</code></pre><h2>Lesson 5. Rank the handbook using the illustrative vectors.</h2><pre><code>from math import hypot, dist, isclose
+
+def normalize(v):
+    length = hypot(*v)
+    if not length:
+        raise ValueError("Zero vector")
+    return [x / length for x in v]
+
+def dot(a, b):
+    return sum(x * y for x, y in zip(a, b, strict=True))
+
+def cosine(a, b):
+    return dot(normalize(a), normalize(b))
+
+q = [6, 8]
+docs = {"Leave": [3, 4], "Insurance": [4, 1], "Remote": [1, 5]}
+ranked = sorted(docs, key=lambda key: cosine(q, docs[key]), reverse=True)
+for name in ranked:
+    v = docs[name]
+    print(name, round(cosine(q, v), 3))
+    assert isclose(dist(normalize(q), normalize(v)) ** 2,
+                   2 - 2 * cosine(q, v), abs_tol=1e-12)
+print("Top result", ranked[0])</code></pre></main><footer><a href="./">All lessons</a><a href="python.html">Python examples</a></footer></body></html>
